@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sanskrit Dictionary</title>
+<meta name="description" content="Search 39 Sanskrit dictionaries at once: Monier-Williams, Apte, Böhtlingk, Vācaspatyam, Śabdakalpadruma, Amarakośa and more.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif:ital,wght@0,400;0,600;1,400&family=Noto+Serif+Devanagari:wght@400;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="#" title="Home">संस्कृत<span>Dictionary</span></a>
+  <div class="searchwrap">
+    <div class="search">
+      <input id="q" type="search" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Search: राम · rāma · rAma · dharma" aria-label="Search for a word" aria-autocomplete="list" aria-controls="sugg">
+      <span id="as" class="as" title="How your typing is read"></span>
+    </div>
+    <ul id="sugg" class="sugg" role="listbox" hidden></ul>
+  </div>
+  <div class="mode" role="group" aria-label="Search language">
+    <button type="button" data-lang="sa" aria-pressed="true" title="Sanskrit headwords">Sanskrit</button>
+    <button type="button" data-lang="en" aria-pressed="false" title="English headwords (English–Sanskrit dictionaries)">English</button>
+  </div>
+  <button type="button" id="railbtn" class="railbtn" aria-label="Dictionaries">☰</button>
+</header>
+<div class="layout">
+  <aside id="rail" class="rail" aria-label="Dictionaries">
+    <div class="railhead">
+      <b>Dictionaries</b>
+      <label class="openn" title="How many dictionaries with entries open in full">open first
+        <select id="openn"><option>1</option><option>2</option><option selected>3</option><option>5</option><option value="99">all</option></select></label>
+    </div>
+    <div id="dicts"></div>
+    <div class="railfoot">
+      <button type="button" id="reset" class="linkbtn">Reset order and selection</button>
+      <p class="hint">Drag a dictionary to change its place; untick it to leave it out.</p>
+    </div>
+  </aside>
+  <main id="main" class="main" tabindex="-1"></main>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
