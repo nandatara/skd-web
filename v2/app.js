@@ -1,6 +1,7 @@
 // Sanskrit Dictionary v2: one search box, results only from the dictionaries that have the word.
 // Data (built by skd-data/tools/build_v2.py): catalog.json, index/{sa,en}.json + shards, text/CODE/N.json.
 import * as T from './translit.js';
+import { mountGrammar } from './grammar.js';
 
 const params = new URLSearchParams(location.search);
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname) || location.protocol === 'file:';
@@ -136,13 +137,13 @@ function verbLabel(labels) {
 async function analyze(s) {
   if (!s || s.length < 2) return [];
   const out = new Map();                                 // stem → analysis
-  const put = (row, kind, labels, exact) => {
-    const a = out.get(row.s) || { row, kind, labels: [], exact: false }; a.labels.push(...labels); a.exact = a.exact || exact;
+  const put = (row, kind, labels, exact, raw = []) => {
+    const a = out.get(row.s) || { row, kind, labels: [], raw: [], exact: false }; a.labels.push(...labels); a.raw.push(...raw); a.exact = a.exact || exact;
     if (kind === 'verb') a.kind = 'verb'; out.set(row.s, a);
   };
   // verbs
   const vf = await verbForms(s), exactV = vf.filter(v => v.exact), useV = exactV.length ? exactV : vf;
-  for (const v of useV) { const f = await findRows('sa', v.root); const row = f.exact; if (row) put(row, 'verb', verbLabel(v.labels), v.exact); }
+  for (const v of useV) { const f = await findRows('sa', v.root); const row = f.exact; if (row) put(row, 'verb', verbLabel(v.labels), v.exact, v.labels); }
   // nouns: candidate stems by the ending rules, then only those that are headwords
   const rules = await nounRules(), cands = new Map();
   for (const r of rules) {
@@ -153,7 +154,7 @@ async function analyze(s) {
   }
   const checked = [...cands].slice(0, 60);
   const found = await Promise.all(checked.map(([stem]) => findRows('sa', stem).catch(() => ({ exact: null }))));
-  checked.forEach(([stem, labels], i) => { if (found[i].exact) put(found[i].exact, 'noun', nounLabel(labels), true); });
+  checked.forEach(([stem, labels], i) => { if (found[i].exact) put(found[i].exact, 'noun', nounLabel(labels), true, labels); });
   // spelled without diacritics and nothing matched exactly: compare loosely (rama → rāma)
   if (!out.size) {
     const lq = T.loose(s), lc = new Map();
@@ -166,11 +167,11 @@ async function analyze(s) {
       for (const row of f.group) {
         const ok = rs.filter(r => row.s.endsWith(r.s) && T.loose(row.s.slice(0, row.s.length - r.s.length) + r.f) === lq);
         const ls = ok.flatMap(r => ruleLabels(r, row.s));
-        if (ls.length) put(row, 'noun', nounLabel(ls), false);
+        if (ls.length) put(row, 'noun', nounLabel(ls), false, ls);
       }
     }
   }
-  return [...out.values()].map(a => ({ ...a, labels: [...new Set(a.labels)] }))
+  return [...out.values()].map(a => ({ ...a, labels: [...new Set(a.labels)], raw: [...new Set(a.raw)] }))
     .sort((a, b) => b.exact - a.exact || (b.kind === 'verb') - (a.kind === 'verb') || b.labels.length - a.labels.length || ndicts(b.row) - ndicts(a.row));
 }
 
@@ -260,14 +261,14 @@ async function showWord(lang, s) {
   let found;
   try { found = await findRows(lang, s); } catch (e) { main.innerHTML = `<p class="err">Could not load the index: ${esc(e.message)}</p>`; return; }
   if (token !== renderToken) return;
-  let row = found.exact, banner = '';
+  let row = found.exact, banner = '', chosen = null;
   if (!row && lang === 'sa') {                             // an inflected form? show its headword, with the analysis on top
     const as = await analyze(s).catch(() => []);
     if (token !== renderToken) return;
     const sure = as.filter(a => a.exact);
     if (sure.length || (!found.group.length && as.length)) {
       const list = sure.length ? sure : as, best = list[0];
-      row = best.row; found = await findRows('sa', row.s);
+      row = best.row; chosen = best; found = await findRows('sa', row.s);
       const one = a => `<b class="dv">${esc(a.row.d)}</b> <i>${esc(T.slpToIast(a.row.s))}</i>${a.kind === 'verb' ? ' (root)' : ''}: ${a.labels.slice(0, 3).map(esc).join('; ')}${a.labels.length > 3 ? '; …' : ''}`;
       banner = `<div class="formnote"><span class="dv">${esc(T.slpToDev(s))}</span> <i>${esc(T.slpToIast(s))}</i> is ${list.length > 1 ? 'a form of one of these' : 'a form of'}:
         <ul>${list.slice(0, 6).map((a, i) => `<li>${i ? `<button class="linkish" data-go="${esc(a.row.s)}">${one(a)}</button>` : one(a)}</li>`).join('')}</ul>
@@ -291,6 +292,7 @@ async function showWord(lang, s) {
     </div>
     <div class="summary">In ${hits.length} of ${dicts.filter(d => isOn(d.code)).length} dictionaries${offHits ? ` (and ${offHits} you have switched off)` : ''}.
       ${variants.length ? `Also: ${variants.slice(0, 12).map(v => `<button class="var" data-go="${esc(v.s)}" title="${esc(T.slpToIast(v.s))}">${lang === 'sa' ? esc(v.d) : esc(v.d)}</button>`).join('')}` : ''}</div>
+    ${lang === 'sa' ? '<section id="gram" class="gram" hidden></section>' : ''}
     <div id="secs">${hits.map((d, n) => `
       <details class="sec" data-code="${d.code}"${n < prefs.open ? ' open' : ''}>
         <summary><span class="dn">${esc(d.name)}</span><span class="dt">${esc(d.year)}</span><span class="ct">${refs[d.code].length} entr${refs[d.code].length === 1 ? 'y' : 'ies'}</span><span class="pv"></span></summary>
@@ -300,6 +302,7 @@ async function showWord(lang, s) {
   drawRail(refs);
   document.title = `${row.d} · Sanskrit Dictionary`;
   q.value = q.value && document.activeElement === q ? q.value : (lang === 'sa' ? T.slpToIast(row.s) : row.d);
+  if (lang === 'sa') drawGrammar(row, chosen, s, token);
   if (lang === 'sa' && !banner) analyze(row.s).then(as => {          // a headword that is also an inflected form (तेन, अहम्, गच्छति)
     const other = as.filter(a => a.exact && a.row.s !== row.s).slice(0, 3);
     if (!other.length || token !== renderToken) return;
@@ -321,6 +324,23 @@ async function showWord(lang, s) {
   const queue = [...secs.filter(s => s.open), ...secs.filter(s => !s.open)];
   const worker = async () => { while (queue.length && token === renderToken) await fill(queue.shift()); };
   await Promise.all([worker(), worker(), worker(), worker()]);
+}
+/** the Grammar bar: declension of the headword, conjugation where it is a root; opened at once when the query was a form of it */
+let ROOTS = null;
+async function drawGrammar(row, chosen, query, token) {
+  const roots = await (ROOTS || (ROOTS = getJSON(`${DATA}/forms/roots.json`).catch(() => ({}))));
+  const box = $('#gram'); if (!box || token !== renderToken) return;
+  const hint = {};
+  if (chosen) {
+    hint.form = query;
+    const r = chosen.raw[0] || '';
+    if (chosen.kind === 'verb') { const [lak, pada] = r.split('.'); if (lak && pada) Object.assign(hint, { lak, pada }); }
+    else hint.gender = r.split('.')[2];
+  }
+  const rs = roots[row.s] || [];
+  // a root reached from a verb form: put the root that the form came from first
+  mountGrammar(box, { stem: row.s, deva: row.d, noun: row.s.length > 1 && !(chosen && chosen.kind === 'verb'), roots: rs, hint, open: !!chosen,
+    onWord: slp => open('sa', slp) });
 }
 async function drawNotFound(lang, s, token) {
   const key = keyOf(lang, s), near = [];

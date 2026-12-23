@@ -30,6 +30,11 @@ run side by side (`https://skd.gtnmtn.org/v2/`) until you are happy to switch.
   link. A headword that is also a form of something else gets a line under its title (तेन: also a form of
   तद्; गच्छति: also a form of √गम्). Suggestions offer the headword as soon as the form is typed. See
   *Inflected forms* below for what is covered.
+- **Grammar tables.** Under each headword, *Declension* (for the likely genders) and, for a root,
+  *Conjugation* buttons open the full table, made in your browser by Calculator+'s Sanskrit engine: all
+  eight cases or the ten lakāras in both padas. Click a form for its derivation, sūtra by sūtra (each sūtra
+  links to its commentaries), or look the form up. When you searched for a form (*rāmeṇa*, *jagāma*), the
+  table opens at once with that form marked. Each table links to the same table in Calculator+.
 - **Phones:** the rail becomes a drawer behind the ☰ button.
 
 ## Speed
@@ -86,6 +91,17 @@ When the Dhātupāṭha in Calculator+ grows, rerun
 node tools/gen_verbs.mjs C:/Users/taran/Documents/Projects/mp15
 python tools/build_v2.py --forms
 ```
+
+## Calculator+
+
+The grammar tables use the Sanskrit engine of Calculator+ (its APL interpreter and `apl/sanskrit/*.apln`),
+loaded from https://nandatara.github.io/mp15/ the first time a table is opened (about 100 kB compressed), so
+the tables always follow the engine as it is published. When the dictionary is run locally it looks for a
+Calculator+ folder named `mp15` beside `skd-web`; `?calc=URL` chooses another copy.
+
+The links go both ways: `https://nandatara.github.io/mp15/#skt/decl/rAma/PUMS/rAmeRa` and
+`#skt/conj/1.1137/liw/P/jagAma` open Calculator+'s Sanskrit tab at that table with the form's derivation, and
+Calculator+ shows each stem's meaning from this dictionary with a link back here.
 
 ## Labels corrected in the catalogue
 

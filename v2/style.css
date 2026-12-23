@@ -107,6 +107,40 @@ button, input, select { font: inherit; }
 .formnote small { font: 12px var(--sans); color: var(--mute); }
 .linkish { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; border-bottom: 1px dotted var(--accent); }
 
+/* ---------- grammar tables (Calculator+'s engine) ---------- */
+.gram { margin: 10px 0 16px; }
+.gbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.glabel { font: 600 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--mute); margin-right: 4px; }
+.gchip { font: 13px var(--sans); border: 1px solid var(--rule); background: var(--card, #fff); color: var(--ink); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+.gchip small { color: var(--mute); }
+.gchip:hover { border-color: var(--accent); }
+.gchip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.gchip[aria-pressed="true"] small { color: #fff; opacity: .8; }
+.gbody { border: 1px solid var(--rule); border-radius: 12px; padding: 12px 16px; margin-top: 10px; background: var(--card, #fff); }
+.gbody h3 { margin: 0 0 8px; font-size: 19px; font-weight: 600; }
+.gbody h3 small { font: 13px var(--sans); color: var(--mute); }
+.gctl { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; font: 13px var(--sans); margin-bottom: 8px; }
+.gctl select { font: inherit; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--rule); }
+.gmeta { color: var(--mute); }
+.gtab { border-collapse: collapse; width: 100%; font-size: 17px; }
+.gtab th, .gtab td { border-bottom: 1px solid var(--rule); padding: 5px 8px; text-align: left; vertical-align: top; }
+.gtab thead th { font-weight: 600; }
+.gtab th small { display: block; font: 11.5px var(--sans); color: var(--mute); }
+.gtab td.hit { background: var(--accent-soft); }
+.gform { border: 0; background: none; font: inherit; font-family: var(--dev); color: inherit; padding: 1px 2px; border-radius: 4px; cursor: pointer; }
+.gform:hover { color: var(--accent); }
+.gform.on { outline: 2px solid var(--accent); }
+.gtab .none { color: var(--mute); }
+.gderiv { margin-top: 10px; padding: 8px 12px; background: var(--accent-soft); border-radius: 8px; font-size: 15px; }
+.gderiv h4 { margin: 0 0 4px; font-size: 17px; font-weight: 600; }
+.gderiv h4 .linkish { font: 13px var(--sans); margin-left: 8px; }
+.gderiv ol { margin: 0; padding-left: 22px; }
+.gderiv .sid { font: 12.5px var(--sans); color: var(--mute); margin-left: 6px; }
+.gderiv .sid a { color: var(--accent); }
+.gfoot { font: 12.5px var(--sans); color: var(--mute); margin: 8px 0 0; }
+.gfoot a { color: var(--accent); }
+@media (max-width: 700px) { .gtab { font-size: 15px; } .gtab th, .gtab td { padding: 4px; } }
+
 /* ---------- home ---------- */
 .search input::-webkit-search-cancel-button { cursor: pointer; }
 .home h1 { font: 600 30px var(--serif); margin: 10px 0 6px; }
