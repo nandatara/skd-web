@@ -248,7 +248,10 @@ window.addEventListener('hashchange', route);
 async function route() {
   const m = location.hash.match(/^#([we])=(.+)$/);
   if (!m) { current = null; drawHome(); drawRail(); return; }
-  const lang = m[1] === 'w' ? 'sa' : 'en', s = decodeURIComponent(m[2]);
+  const lang = m[1] === 'w' ? 'sa' : 'en';
+  let s = decodeURIComponent(m[2]);
+  // links normally carry SLP1 (#w=karman); accept Devanagari or IAST too (#w=कर्मणि, #w=karmaṇi)
+  if (lang === 'sa' && /[^A-Za-z~']/.test(s)) s = T.normSlp(T.toSlp(s));
   if (prefs.lang !== lang) { prefs.lang = lang; savePrefs(); drawMode(); }
   await showWord(lang, s);
 }
