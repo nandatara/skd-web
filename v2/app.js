@@ -104,6 +104,76 @@ function fmtEntry(code, e) {
 }
 const plain = (code, e) => (e && e.k === 'kosa' ? `${e.a ? e.a + ': ' : ''}${(e.s || []).join(', ')}` : String(Array.isArray(e) ? e[0] : e ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
 
+
+/* ---------------- inflected forms: verbs from the form index, nouns by ending rules checked against the headwords ---------------- */
+let NOUNR = null;
+const nounRules = () => NOUNR || (NOUNR = getJSON(`${DATA}/forms/nouns.json`).catch(() => []));
+/** the labels a rule gives a candidate stem: only from model stems with the same final letter (deva for rāma, mati for nadi) */
+const ruleLabels = (r, stem) => r.ml.filter(([m]) => r.full || m.slice(-1) === stem.slice(-1)).flatMap(([, ...ls]) => ls);
+async function verbForms(s) {
+  let I; try { I = IDX.v || (IDX.v = await getJSON(`${DATA}/forms/v.json`)); } catch (e) { return []; }
+  const key = T.loose(s), rows = await getJSON(`${DATA}/forms/v-${shardOf(I.first, key)}.json`);
+  return rows.filter(r => T.loose(r[0]) === key).map(r => ({ form: r[0], root: r[1], labels: r[2], exact: r[0] === s }));
+}
+const CASES = ['nominative', 'accusative', 'instrumental', 'dative', 'ablative', 'genitive', 'locative', 'vocative'];
+const NUMS = ['singular', 'dual', 'plural'], GEN = { m: 'masc.', f: 'fem.', n: 'neut.' };
+const LAKS = { law: 'present', liw: 'perfect', luw: 'periphrastic future', lfw: 'future', low: 'imperative', laN: 'imperfect', viDiliN: 'optative', ASIrliN: 'benedictive', luN: 'aorist', lfN: 'conditional' };
+const PERSON = ['3rd', '3rd', '3rd', '2nd', '2nd', '2nd', '1st', '1st', '1st'];
+const KINDS = { inf: 'infinitive', ppp: 'past participle', aor: 'aorist', part: 'principal part (Apte)', pres: 'present', fut: 'future', desid: 'desiderative', freq: 'intensive', caus: 'causative', pass: 'passive' };
+function nounLabel(labels) {
+  const by = new Map();
+  for (const l of labels) { const [c, n, g] = l.split('.'); const k = `${c}.${n}`; by.set(k, [...(by.get(k) || []), g]); }
+  return [...by].map(([k, gs]) => { const [c, n] = k.split('.').map(Number); return `${CASES[c]} ${NUMS[n]} (${[...new Set(gs)].map(g => GEN[g]).join(', ')})`; });
+}
+function verbLabel(labels) {
+  return labels.map(l => {
+    const [lak, pada, cell] = l.split('.');
+    if (!LAKS[lak]) return KINDS[l] || l;
+    return `${LAKS[lak]}, ${PERSON[+cell]} ${NUMS[+cell % 3]}, ${pada === 'A' ? 'ātmanepada' : 'parasmaipada'}`;
+  });
+}
+/** the headwords a form may come from: [{row, kind: 'verb'|'noun', labels, exact}], most likely first */
+async function analyze(s) {
+  if (!s || s.length < 2) return [];
+  const out = new Map();                                 // stem → analysis
+  const put = (row, kind, labels, exact) => {
+    const a = out.get(row.s) || { row, kind, labels: [], exact: false }; a.labels.push(...labels); a.exact = a.exact || exact;
+    if (kind === 'verb') a.kind = 'verb'; out.set(row.s, a);
+  };
+  // verbs
+  const vf = await verbForms(s), exactV = vf.filter(v => v.exact), useV = exactV.length ? exactV : vf;
+  for (const v of useV) { const f = await findRows('sa', v.root); const row = f.exact; if (row) put(row, 'verb', verbLabel(v.labels), v.exact); }
+  // nouns: candidate stems by the ending rules, then only those that are headwords
+  const rules = await nounRules(), cands = new Map();
+  for (const r of rules) {
+    let stem = null;
+    if (r.full) { if (s === r.f) stem = r.s; }
+    else if (s.length > r.f.length && s.endsWith(r.f)) stem = s.slice(0, s.length - r.f.length) + r.s;
+    if (stem && stem !== s) { const ls = ruleLabels(r, stem); if (ls.length) cands.set(stem, [...(cands.get(stem) || []), ...ls]); }
+  }
+  const checked = [...cands].slice(0, 60);
+  const found = await Promise.all(checked.map(([stem]) => findRows('sa', stem).catch(() => ({ exact: null }))));
+  checked.forEach(([stem, labels], i) => { if (found[i].exact) put(found[i].exact, 'noun', nounLabel(labels), true); });
+  // spelled without diacritics and nothing matched exactly: compare loosely (rama → rāma)
+  if (!out.size) {
+    const lq = T.loose(s), lc = new Map();
+    for (const r of rules) {
+      if (r.full) continue; const lf = T.loose(r.f);
+      if (lq.length > lf.length && lq.endsWith(lf)) { const k = lq.slice(0, lq.length - lf.length) + T.loose(r.s); lc.set(k, [...(lc.get(k) || []), r]); }
+    }
+    for (const [k, rs] of [...lc].slice(0, 40)) {
+      const f = await findRows('sa', k).catch(() => ({ group: [] }));
+      for (const row of f.group) {
+        const ok = rs.filter(r => row.s.endsWith(r.s) && T.loose(row.s.slice(0, row.s.length - r.s.length) + r.f) === lq);
+        const ls = ok.flatMap(r => ruleLabels(r, row.s));
+        if (ls.length) put(row, 'noun', nounLabel(ls), false);
+      }
+    }
+  }
+  return [...out.values()].map(a => ({ ...a, labels: [...new Set(a.labels)] }))
+    .sort((a, b) => b.exact - a.exact || (b.kind === 'verb') - (a.kind === 'verb') || b.labels.length - a.labels.length || ndicts(b.row) - ndicts(a.row));
+}
+
 /* ---------------- the search box and suggestions ---------------- */
 const q = $('#q'), sugg = $('#sugg'), as = $('#as');
 let override = null, suggRows = [], sel = -1, typingTimer = 0, current = null;
@@ -127,10 +197,16 @@ async function updateSuggestions() {
   if (readQuery()?.s !== r.s) return;                       // a newer keystroke won
   rows.sort((a, b) => (b.s === r.s) - (a.s === r.s) || (b.k === key) - (a.k === key));   // exact first, then same key
   suggRows = rows.slice(0, 12); sel = -1;
-  sugg.innerHTML = suggRows.map((x, i) => `<li role="option" data-i="${i}"><span class="d${x.lang === 'sa' ? '' : ' en'}">${esc(x.d)}</span>${x.lang === 'sa' ? `<span class="i">${esc(T.slpToIast(x.s))}</span>` : ''}<span class="n">${ndicts(x)} dict.</span></li>`).join('');
+  if (r.lang === 'sa' && !suggRows.some(x => x.s === r.s) && r.s.length >= 3) {          // an inflected form: offer its headwords
+    const as = await analyze(r.s).catch(() => []);
+    if (readQuery()?.s !== r.s) return;
+    const extra = as.slice(0, 4).map(a => ({ ...a.row, form: r.s, note: `${a.kind === 'verb' ? '√ ' : ''}${a.labels[0] || ''}` }));
+    suggRows = [...extra, ...suggRows].slice(0, 12);
+  }
+  sugg.innerHTML = suggRows.map((x, i) => `<li role="option" data-i="${i}"><span class="d${x.lang === 'sa' ? '' : ' en'}">${esc(x.d)}</span>${x.lang === 'sa' ? `<span class="i">${esc(T.slpToIast(x.s))}</span>` : ''}<span class="n">${x.note ? esc(x.note) : `${ndicts(x)} dict.`}</span></li>`).join('');
   sugg.hidden = !suggRows.length;
   clearTimeout(typingTimer);
-  typingTimer = setTimeout(() => { const ex = suggRows.find(x => x.s === r.s); if (ex) open(ex.lang, ex.s, true); }, 550);   // live result for an exact word
+  typingTimer = setTimeout(() => { const ex = suggRows.find(x => x.s === r.s && !x.form); if (ex) open(ex.lang, ex.s, true); }, 550);   // live result for an exact word
 }
 as.addEventListener('click', () => {
   const order = [null, 'slp1', 'hk', 'iast', 'dev']; override = order[(order.indexOf(override) + 1) % order.length]; updateSuggestions(); q.focus();
@@ -145,11 +221,11 @@ q.addEventListener('keydown', e => {
   if (e.key === 'Enter') {
     clearTimeout(typingTimer); const r = readQuery(); if (!r) return;
     const pick = sel >= 0 ? suggRows[sel] : suggRows.find(x => x.s === r.s) || suggRows.find(x => x.k === keyOf(r.lang, r.s));
-    sugg.hidden = true; open(r.lang, pick ? pick.s : r.s); return;
+    sugg.hidden = true; open(r.lang, pick ? (pick.form || pick.s) : r.s); return;
   }
   if (e.key === 'Escape') sugg.hidden = true;
 });
-sugg.addEventListener('mousedown', e => { const li = e.target.closest('li'); if (!li) return; e.preventDefault(); const x = suggRows[+li.dataset.i]; sugg.hidden = true; clearTimeout(typingTimer); open(x.lang, x.s); });
+sugg.addEventListener('mousedown', e => { const li = e.target.closest('li'); if (!li) return; e.preventDefault(); const x = suggRows[+li.dataset.i]; sugg.hidden = true; clearTimeout(typingTimer); open(x.lang, x.form || x.s); });
 q.addEventListener('blur', () => setTimeout(() => { sugg.hidden = true; }, 150));
 document.addEventListener('keydown', e => { if (e.key === '/' && document.activeElement !== q) { e.preventDefault(); q.focus(); q.select(); } });
 
@@ -184,7 +260,21 @@ async function showWord(lang, s) {
   let found;
   try { found = await findRows(lang, s); } catch (e) { main.innerHTML = `<p class="err">Could not load the index: ${esc(e.message)}</p>`; return; }
   if (token !== renderToken) return;
-  const row = found.exact || found.group[0];
+  let row = found.exact, banner = '';
+  if (!row && lang === 'sa') {                             // an inflected form? show its headword, with the analysis on top
+    const as = await analyze(s).catch(() => []);
+    if (token !== renderToken) return;
+    const sure = as.filter(a => a.exact);
+    if (sure.length || (!found.group.length && as.length)) {
+      const list = sure.length ? sure : as, best = list[0];
+      row = best.row; found = await findRows('sa', row.s);
+      const one = a => `<b class="dv">${esc(a.row.d)}</b> <i>${esc(T.slpToIast(a.row.s))}</i>${a.kind === 'verb' ? ' (root)' : ''}: ${a.labels.slice(0, 3).map(esc).join('; ')}${a.labels.length > 3 ? '; …' : ''}`;
+      banner = `<div class="formnote"><span class="dv">${esc(T.slpToDev(s))}</span> <i>${esc(T.slpToIast(s))}</i> is ${list.length > 1 ? 'a form of one of these' : 'a form of'}:
+        <ul>${list.slice(0, 6).map((a, i) => `<li>${i ? `<button class="linkish" data-go="${esc(a.row.s)}">${one(a)}</button>` : one(a)}</li>`).join('')}</ul>
+        ${best.exact ? '' : '<small>A guess from a spelling without diacritics.</small>'}</div>`;
+    }
+  }
+  if (!row) row = found.group[0];
   if (!row) return drawNotFound(lang, s, token);
   current = row; addHistory(row);
   const refs = refsOf(row), dicts = allOrdered().filter(d => d.lang === lang);
@@ -194,7 +284,7 @@ async function showWord(lang, s) {
   const label = r => (r.lang === 'sa' ? `<span class="dv">${esc(r.d)}</span> ${esc(T.slpToIast(r.s))}` : esc(r.d));
   const variants = found.group.filter(r => r !== row);
   const offHits = dicts.filter(d => refs[d.code] && !isOn(d.code)).length;
-  main.innerHTML = `
+  main.innerHTML = `${banner}
     <div class="word">
       ${lang === 'sa' ? `<h1>${esc(row.d)}</h1><span class="tr">${esc(T.slpToIast(row.s))}</span><span class="slp">${esc(row.s)}</span>` : `<h1 class="en">${esc(row.d)}</h1>`}
       <span class="tools">${prev ? `<button class="nav" data-go="${esc(prev.s)}" title="Previous headword">◂ ${label(prev)}</button>` : ''}${next ? `<button class="nav" data-go="${esc(next.s)}" title="Next headword">${label(next)} ▸</button>` : ''}</span>
@@ -210,6 +300,13 @@ async function showWord(lang, s) {
   drawRail(refs);
   document.title = `${row.d} · Sanskrit Dictionary`;
   q.value = q.value && document.activeElement === q ? q.value : (lang === 'sa' ? T.slpToIast(row.s) : row.d);
+  if (lang === 'sa' && !banner) analyze(row.s).then(as => {          // a headword that is also an inflected form (तेन, अहम्, गच्छति)
+    const other = as.filter(a => a.exact && a.row.s !== row.s).slice(0, 3);
+    if (!other.length || token !== renderToken) return;
+    const p = document.createElement('p'); p.className = 'alsoform';
+    p.innerHTML = `Also a form of ${other.map(a => `<button class="linkish" data-go="${esc(a.row.s)}"><span class="dv">${esc(a.row.d)}</span> ${esc(T.slpToIast(a.row.s))}</button>${a.kind === 'verb' ? ' (root)' : ''}: ${esc(a.labels[0])}${a.labels.length > 1 ? ' …' : ''}`).join('; ')}.`;
+    main.querySelector('.summary')?.after(p);
+  }).catch(() => {});
   // entry text: the open sections first, then the previews of the rest, a few at a time
   const secs = [...main.querySelectorAll('.sec')];
   const fill = async sec => {
@@ -233,7 +330,7 @@ async function drawNotFound(lang, s, token) {
   $('#main').innerHTML = `<div class="word"><h1 class="${lang === 'sa' ? '' : 'en'}">${esc(shown)}</h1></div>
     <p>No dictionary has this as a headword.${near.length ? ' The nearest headwords:' : ''}</p>
     <div class="chips">${near.map(r => `<button class="chip" data-go="${esc(r.s)}">${lang === 'sa' ? `<span class="dv">${esc(r.d)}</span> ${esc(T.slpToIast(r.s))}` : esc(r.d)}</button>`).join('')}</div>
-    ${lang === 'sa' ? '<p class="hint">Inflected forms (rāmeṇa, gacchati) are not looked up yet: search for the stem or root.</p>' : ''}`;
+    ${lang === 'sa' ? '<p class="hint">It was not recognised as an inflected form either: try the stem or the root.</p>' : ''}`;
   drawRail({});
 }
 

@@ -96,6 +96,17 @@ button, input, select { font: inherit; }
 .loading { color: var(--mute); font: 14px var(--sans); padding: 10px 0; }
 .err { color: #b42318; font: 14px var(--sans); }
 
+/* ---------- inflected forms ---------- */
+.formnote { background: var(--accent-soft); border-radius: 12px; padding: 10px 16px; margin: 0 0 14px; font-size: 15.5px; }
+.formnote > .dv { font-size: 20px; font-weight: 600; }
+.formnote ul { margin: 6px 0 2px; padding-left: 20px; }
+.formnote li { margin: 2px 0; }
+.formnote .dv { font-family: var(--dev); }
+.alsoform { font: 14px var(--sans); color: var(--mute); margin: 4px 0; }
+.alsoform .dv { font-size: 16px; color: var(--ink); }
+.formnote small { font: 12px var(--sans); color: var(--mute); }
+.linkish { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; border-bottom: 1px dotted var(--accent); }
+
 /* ---------- home ---------- */
 .search input::-webkit-search-cancel-button { cursor: pointer; }
 .home h1 { font: 600 30px var(--serif); margin: 10px 0 6px; }

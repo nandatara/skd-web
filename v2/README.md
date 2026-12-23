@@ -24,6 +24,12 @@ run side by side (`https://skd.gtnmtn.org/v2/`) until you are happy to switch.
   shows its verse, gender, meaning group and synonyms, and every synonym is a link), Abhyankar's Dictionary
   of Sanskrit Grammar, and the Sanskrit–Sanskrit dictionaries' nominative headwords (रामः, रामं) are found
   under the stem.
+- **Inflected forms.** A form that is not a headword is analysed and its headword shown, with the analysis on
+  top: *rāmeṇa* → राम (instrumental singular), *gacchāmaḥ* → √गम् (present, 1st plural), *babhūva*,
+  *kurvanti*, *jagāma*, *rājñaḥ*, *guroḥ*. When there is more than one reading, all are listed and each is a
+  link. A headword that is also a form of something else gets a line under its title (तेन: also a form of
+  तद्; गच्छति: also a form of √गम्). Suggestions offer the headword as soon as the form is typed. See
+  *Inflected forms* below for what is covered.
 - **Phones:** the rail becomes a drawer behind the ☰ button.
 
 ## Speed
@@ -54,6 +60,32 @@ line to the `DICTS` list at the top of the script.
 
 A check over 3,120 randomly chosen headwords (80 per dictionary) found every one, with the same entries and
 the same text as the original files.
+
+## Inflected forms
+
+Two sources, both built by `build_v2.py` into `v2/forms/` (about 3 MB more, loaded only when a word is not
+a headword):
+
+- **Verbs:** every form that Calculator+'s Tinanta engine derives for the 1,110 roots of its Dhātupāṭha, in
+  ten lakāras and both padas (`tools/verb_forms.jsonl`, made by `tools/gen_verbs.mjs`), plus the principal
+  parts that Apte lists for each root, with the present and future of thematic stems written out in full. The
+  index maps each form to its root and its description.
+- **Nouns and pronouns:** ending rules drawn from 102 model paradigms of Calculator+'s Subanta engine (`a`, `ā`,
+  `i`, `ī`, `u`, `ṛ`, consonant stems, `-an`, `-as`, `-in`, `-mat`/`-vat`, the pronouns). A form is cut back
+  to each possible stem, and only stems that are headwords in some dictionary are kept, so the guesses are
+  checked against the dictionaries themselves.
+
+Limits: verbs cover the engine's roots (causatives, desideratives and the passive only through Apte's
+principal parts); words with prefixes (*āgacchati*) and compounds are not split; sandhi with the next word is
+not undone; and with a rule-based noun analysis a few readings are formally possible but unlikely (देवाः is
+also listed under देवा). Spellings without diacritics are analysed loosely (*ramena* → रम), marked as a guess.
+
+When the Dhātupāṭha in Calculator+ grows, rerun
+
+```
+node tools/gen_verbs.mjs C:/Users/taran/Documents/Projects/mp15
+python tools/build_v2.py --forms
+```
 
 ## Labels corrected in the catalogue
 
