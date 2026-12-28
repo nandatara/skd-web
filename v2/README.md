@@ -95,11 +95,11 @@ python tools/build_v2.py --forms
 ## Calculator+
 
 The grammar tables use the Sanskrit engine of Calculator+ (its APL interpreter and `apl/sanskrit/*.apln`),
-loaded from https://nandatara.github.io/mp15/ the first time a table is opened (about 100 kB compressed), so
+loaded from https://sc.gtnmtn.org/ the first time a table is opened (about 100 kB compressed), so
 the tables always follow the engine as it is published. When the dictionary is run locally it looks for a
 Calculator+ folder named `mp15` beside `skd-web`; `?calc=URL` chooses another copy.
 
-The links go both ways: `https://nandatara.github.io/mp15/#skt/decl/rAma/PUMS/rAmeRa` and
+The links go both ways: `https://sc.gtnmtn.org/#skt/decl/rAma/PUMS/rAmeRa` and
 `#skt/conj/1.1137/liw/P/jagAma` open Calculator+'s Sanskrit tab at that table with the form's derivation, and
 Calculator+ shows each stem's meaning from this dictionary with a link back here.
 

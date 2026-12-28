@@ -5,7 +5,7 @@ import * as T from './translit.js';
 
 const params = new URLSearchParams(location.search);
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
-const SITE = 'https://nandatara.github.io/mp15/';
+const SITE = 'https://sc.gtnmtn.org/';
 /** where the engine is loaded from: ?calc=…, else a Calculator+ folder beside the repositories when run locally, else the site */
 const CALC = params.get('calc') || (LOCAL ? '../../mp15/' : SITE);
 export const calcBase = () => new URL(CALC, location.href).href;
