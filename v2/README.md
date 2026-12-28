@@ -71,7 +71,7 @@ the same text as the original files.
 Two sources, both built by `build_v2.py` into `v2/forms/` (about 3 MB more, loaded only when a word is not
 a headword):
 
-- **Verbs:** every form that Calculator+'s Tinanta engine derives for the 1,110 roots of its Dhātupāṭha, in
+- **Verbs:** every form that Calculator+'s Tinanta engine derives for the 2,212 roots of its Dhātupāṭha, in
   ten lakāras and both padas (`tools/verb_forms.jsonl`, made by `tools/gen_verbs.mjs`), plus the principal
   parts that Apte lists for each root, with the present and future of thematic stems written out in full. The
   index maps each form to its root and its description.
